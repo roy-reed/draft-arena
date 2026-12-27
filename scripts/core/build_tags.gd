@@ -1,5 +1,8 @@
 extends RefCounted
-## 标签只用于选牌分类展示；共鸣奖励与进化配方另行定稿。
+## 标签展示使用数据化计数口径；共鸣奖励与进化配方另行定稿。
+
+const RulesS := preload("res://scripts/core/build_rules.gd")
+const DEFAULT_RULES = preload("res://content/build_rules.tres")
 
 const LABELS := {
 	"bullet": "投射物", "boomerang": "回旋", "arc": "电弧", "melee": "近战",
@@ -15,25 +18,15 @@ static func card_labels(card: Dictionary) -> String:
 			labels.append(label)
 	return " / ".join(labels)
 
-static func passive_counts(owned: Array, cards: Array) -> Dictionary:
-	var by_id := {}
-	for card in cards:
-		if card.get("kind", "") == "passive":
-			by_id[card["id"]] = card
-	var counts := {}
-	for id in owned:
-		var unique := {}
-		for tag in by_id.get(id, {}).get("tags", []):
-			unique[String(tag)] = true
-		for tag in unique:
-			counts[tag] = int(counts.get(tag, 0)) + 1
-	return counts
+static func passive_counts(owned: Array, cards: Array, rules: Resource = DEFAULT_RULES) -> Dictionary:
+	return rules.passive_counts(owned, cards)
 
-static func passive_summary(owned: Array, cards: Array) -> String:
-	var counts := passive_counts(owned, cards)
+static func passive_summary(owned: Array, cards: Array, rules: Resource = DEFAULT_RULES) -> String:
+	var counts := passive_counts(owned, cards, rules)
 	var parts := PackedStringArray()
 	# 按标签表排序，选牌顺序不同也保持显示稳定。
 	for tag in LABELS:
 		if counts.has(tag):
 			parts.append("%s×%d" % [LABELS[tag], counts[tag]])
-	return "被动标签（按层）：" + ("、".join(parts) if not parts.is_empty() else "无")
+	var mode := "按层" if rules.count_mode == RulesS.CountMode.PER_COPY else "按不同卡"
+	return "被动标签（%s）：" % mode + ("、".join(parts) if not parts.is_empty() else "无")
